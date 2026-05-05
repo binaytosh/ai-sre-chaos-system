@@ -1,0 +1,22 @@
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  name: payment-memory-hog
+  namespace: ai-sre-chaos
+spec:
+  engineState: "active"
+  annotationCheck: "false"
+  appinfo:
+    appns: "ai-sre-chaos"
+    applabel: "app=payment-service"
+    appkind: "deployment"
+  chaosServiceAccount: sre-chaos-sa
+  experiments:
+    - name: pod-memory-hog-exec
+      spec:
+        components:
+          env:
+            - name: TOTAL_CHAOS_DURATION
+              value: "30"
+            - name: MEMORY_CONSUMPTION
+              value: "128"

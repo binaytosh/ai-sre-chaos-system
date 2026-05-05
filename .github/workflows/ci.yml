@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    name: Lint, Test & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      # -----------------------------------------------------------------------
+      # 1. Checkout
+      # -----------------------------------------------------------------------
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # -----------------------------------------------------------------------
+      # 2. Python setup
+      # -----------------------------------------------------------------------
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      # -----------------------------------------------------------------------
+      # 3. Install app dependencies
+      # -----------------------------------------------------------------------
+      - name: Install app dependencies
+        run: pip install -r requirements.txt
+
+      # -----------------------------------------------------------------------
+      # 4. Install test dependencies
+      # -----------------------------------------------------------------------
+      - name: Install test dependencies
+        run: pip install pytest pytest-cov httpx
+
+      # -----------------------------------------------------------------------
+      # 5. Install AI agent dependencies
+      # -----------------------------------------------------------------------
+      - name: Install AI agent dependencies
+        run: pip install -r ai_agent/requirements.txt
+
+      # -----------------------------------------------------------------------
+      # 6. Syntax check — all Python modules
+      # -----------------------------------------------------------------------
+      - name: Syntax check
+        run: python -m compileall app ai_agent -q
+
+      # -----------------------------------------------------------------------
+      # 7. Run tests with coverage
+      # -----------------------------------------------------------------------
+      - name: Run tests
+        run: pytest tests/ -v --cov=app --cov-report=term-missing --cov-report=xml
+
+      # -----------------------------------------------------------------------
+      # 8. Upload coverage report
+      # -----------------------------------------------------------------------
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: coverage.xml
+
+      # -----------------------------------------------------------------------
+      # 9. Validate Docker Compose config
+      # -----------------------------------------------------------------------
+      - name: Validate Docker Compose
+        run: docker compose config --quiet
+
+      # -----------------------------------------------------------------------
+      # 10. Build Docker image
+      # -----------------------------------------------------------------------
+      - name: Build Docker image
+        run: docker build -t aisrechaossystem-web:ci-${{ github.sha }} .
+
+      # -----------------------------------------------------------------------
+      # 11. Smoke test — run gateway in container and check /health
+      # -----------------------------------------------------------------------
+      - name: Smoke test — gateway health
+        run: |
+          docker run -d --name gw-smoke \
+            -p 8000:8000 \
+            -e PYTHONUNBUFFERED=1 \
+            -e LOKI_URL=http://localhost:3100/loki/api/v1/push \
+            -e ORDER_SERVICE_URL=http://localhost:8002 \
+            aisrechaossystem-web:ci-${{ github.sha }} \
+            uvicorn app.gateway:app --host 0.0.0.0 --port 8000
+          sleep 5
+          curl --retry 5 --retry-delay 2 --fail http://localhost:8000/health
+          docker stop gw-smoke && docker rm gw-smoke

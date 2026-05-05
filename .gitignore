@@ -1,0 +1,24 @@
+.venv/
+.venv13/
+__pycache__/
+*.pyc
+*.pyo
+
+# Secrets — never commit API keys
+ai_agent/.env
+.env
+
+# Agent action log
+ai_agent_actions.log
+
+# Coverage reports
+.coverage
+coverage.xml
+htmlcov/
+
+# Tools binary
+.tools/
+
+# OS
+.DS_Store
+Thumbs.db

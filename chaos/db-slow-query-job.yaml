@@ -1,0 +1,18 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-slow-query
+  namespace: ai-sre-chaos
+spec:
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: psql
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - |
+              PGPASSWORD=sre_password psql -h postgres -U sre -d sre -c "SELECT now(), pg_sleep(10), count(*) FROM payments;"

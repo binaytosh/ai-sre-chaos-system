@@ -1,0 +1,190 @@
+{
+  "__inputs": [],
+  "__requires": [],
+  "annotations": { "list": [] },
+  "description": "AI SRE Chaos System — Service Health Dashboard",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "id": 1,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "orientation": "auto", "textMode": "auto", "colorMode": "background" },
+      "title": "API Gateway — Up",
+      "type": "stat",
+      "targets": [{ "expr": "up{job=\"api-gateway\"}", "legendFormat": "api-gateway", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "id": 2,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
+      "title": "Payment Service — Up",
+      "type": "stat",
+      "targets": [{ "expr": "up{job=\"payment-service\"}", "legendFormat": "payment-service", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "id": 3,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
+      "title": "Order Service — Up",
+      "type": "stat",
+      "targets": [{ "expr": "up{job=\"order-service\"}", "legendFormat": "order-service", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "id": 4,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
+      "title": "User Service — Up",
+      "type": "stat",
+      "targets": [{ "expr": "up{job=\"user-service\"}", "legendFormat": "user-service", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "color": { "mode": "palette-classic" } },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "id": 5,
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "table", "placement": "bottom" } },
+      "title": "Request Rate — All Services (req/s)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "rate(api_gateway_request_count_total[1m])", "legendFormat": "api-gateway", "refId": "A" },
+        { "expr": "rate(order_service_request_count_total[1m])", "legendFormat": "order-service", "refId": "B" },
+        { "expr": "rate(payment_service_request_count_total[1m])", "legendFormat": "payment-service", "refId": "C" },
+        { "expr": "rate(user_service_request_count_total[1m])", "legendFormat": "user-service", "refId": "D" }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "color": { "mode": "fixed", "fixedColor": "red" } },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "id": 6,
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "table", "placement": "bottom" } },
+      "title": "Error Rate — 4xx & 5xx (req/s)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "rate(api_gateway_request_count_total{http_status=~\"5..\"}[1m])", "legendFormat": "gateway 5xx", "refId": "A" },
+        { "expr": "rate(payment_service_request_count_total{http_status=~\"5..\"}[1m])", "legendFormat": "payment 5xx", "refId": "B" },
+        { "expr": "rate(order_service_request_count_total{http_status=~\"5..\"}[1m])", "legendFormat": "order 5xx", "refId": "C" }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "s", "color": { "mode": "palette-classic" } },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "id": 7,
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "table", "placement": "bottom" } },
+      "title": "P99 Latency — All Services",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "histogram_quantile(0.99, rate(api_gateway_request_latency_seconds_bucket[1m]))", "legendFormat": "api-gateway p99", "refId": "A" },
+        { "expr": "histogram_quantile(0.99, rate(payment_service_request_latency_seconds_bucket[1m]))", "legendFormat": "payment-service p99", "refId": "B" },
+        { "expr": "histogram_quantile(0.99, rate(order_service_request_latency_seconds_bucket[1m]))", "legendFormat": "order-service p99", "refId": "C" }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "color": { "mode": "fixed", "fixedColor": "orange" } },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "id": 8,
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "table", "placement": "bottom" } },
+      "title": "Payment Failures (503 Simulated) — Rate",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "rate(payment_service_request_count_total{http_status=\"503\"}[1m])", "legendFormat": "payment 503/s", "refId": "A" }
+      ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 20 },
+      "id": 9,
+      "options": { "dedupStrategy": "none", "enableLogDetails": true, "prettifyLogMessage": false, "showCommonLabels": false, "showLabels": false, "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true },
+      "title": "Live Error Logs — All Services",
+      "type": "logs",
+      "targets": [
+        { "expr": "{job=~\"api_gateway|order_service|payment_service|user_service\", level=\"error\"}", "refId": "A" }
+      ]
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 38,
+  "tags": ["sre", "chaos", "ai"],
+  "templating": { "list": [] },
+  "time": { "from": "now-30m", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "AI SRE — Service Health",
+  "uid": "sre-main",
+  "version": 1
+}

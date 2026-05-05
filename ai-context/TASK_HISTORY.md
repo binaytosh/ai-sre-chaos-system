@@ -1,0 +1,100 @@
+# Task History
+
+## 2026-05-05
+
+- Scanned existing project structure.
+- Identified existing single-service FastAPI app, monitoring stack, Kubernetes manifests, and AI agent.
+- Created mandatory `ai-context/` persistent memory structure.
+- Added microservices for Phase 1:
+  - API Gateway
+  - User Service
+  - Order Service
+  - Payment Service
+- Added shared telemetry module with Prometheus metrics and Loki-safe logging.
+- Updated Docker Compose to run four app services plus PostgreSQL, Prometheus, Loki, Promtail, and Grafana.
+- Updated Prometheus config to scrape all microservices.
+- Updated AI agent to use the strict JSON output contract, confidence gating, dry-run mode, command allowlist, action logs, and recovery validation.
+- Validated Python syntax with `python -m compileall app ai_agent`.
+- Validated Docker Compose config with `docker compose config`.
+- Installed updated Python dependencies into the current user Python environment because the existing `.venv` points to a missing Python installation.
+- Attempted to start Docker Compose, but Docker Desktop was not running on the machine.
+- Updated `README.md` with current microservices setup and smoke test instructions.
+- Added `ai_agent_actions.log` to `.gitignore`.
+- Started Docker Compose successfully after Docker Desktop was running.
+- Verified all containers started: API Gateway, User Service, Order Service, Payment Service, PostgreSQL, Prometheus, Loki, Promtail, and Grafana.
+- Found and fixed Payment Service database startup race by adding retryable DB initialization and table creation before writes.
+- Verified checkout flow returns paid orders and intentional simulated payment failures.
+- Verified Prometheus targets are up for API Gateway, User Service, Order Service, Payment Service, and Loki.
+- Replaced the old single-service Kubernetes deployment with image-based Kubernetes manifests for Postgres, API Gateway, User Service, Order Service, and Payment Service.
+- Updated Kubernetes Prometheus scraping for all microservices.
+- Updated Kubernetes deploy scripts for Windows and Linux.
+- Deployed the microservices stack to Docker Desktop Kubernetes.
+- Fixed local Kubernetes image and memory blockers by building `aisrechaossystem-web:latest`, using `imagePullPolicy: Never`, and reducing local replica/resource requests.
+- Verified all Kubernetes pods are running.
+- Verified Kubernetes checkout flow through `http://127.0.0.1:30080/checkout`.
+- Installed Litmus pod-delete ChaosExperiment and RBAC.
+- Ran Litmus `pod-delete` against API Gateway.
+- Verified ChaosResult verdict `Pass` and API Gateway recovery.
+- Added staged Litmus scenarios for Payment Service CPU stress, memory stress, network latency, and packet loss.
+- Installed corresponding Litmus ChaosExperiment templates and validated the new ChaosEngine manifests with client-side dry-run.
+- Executed Payment Service CPU hog: Litmus verdict `Pass`.
+- Executed Payment Service memory hog: Litmus verdict `Pass`.
+- Executed Payment Service network latency: Litmus verdict `Error` due Docker Desktop container runtime namespace inspection limitation.
+- Executed Payment Service network packet loss: Litmus verdict `Error` due Docker Desktop container runtime namespace inspection limitation.
+- Added and executed Payment Service pod delete: Litmus verdict `Pass`.
+- Added and executed Payment Service container kill: Litmus verdict `Error` due Docker Desktop container runtime injection limitation.
+- Added and executed Postgres pod delete for database-down testing: Litmus verdict `Pass`.
+- Added and executed bounded node CPU hog against Docker Desktop node: Litmus verdict `Pass`.
+- Added and attempted bounded node memory hog: Litmus verdict `Error`; cleaned up stuck runner/helper pods and restored service health.
+- Executed service-level HTTP 503 injection by setting `PAYMENT_FAILURE_RATE=1`, verified HTTP 503 responses, restored `PAYMENT_FAILURE_RATE=0.20`.
+- Executed DB slow-query job with `pg_sleep(10)`, verified job completion and gateway health.
+- Executed Payment Service CrashLoopBackOff scenario with `chaos/payment-crashloop-patch.json`, verified crash loop, restored deployment from Kubernetes manifest, and verified health.
+- Created local `kind` binary at `.tools/kind.exe`.
+- Added two-node multi-node kind cluster config in `k8s/kind-multinode.yaml`.
+- Added `k8s/deploy-kind.ps1`, `chaos/install-litmus-kind.ps1`, and `chaos/run-kind-chaos-matrix.ps1`.
+- Restarted Docker Desktop after the first three-node kind attempt overloaded the Docker backend.
+- Recreated a lighter multi-node kind cluster with one control-plane and one worker.
+- Deployed the full application stack to the multi-node kind cluster on ports `31080`, `31090`, and `31300`.
+- Verified API Gateway health, checkout flow, Prometheus health, and all Prometheus targets on kind.
+- Installed Litmus operator and all required fault templates on kind.
+- Ran the chaos matrix on kind:
+  - API Gateway pod delete: Pass
+  - Payment pod delete: Pass
+  - Payment CPU hog: Pass
+  - Payment memory hog: Pass
+  - Payment container kill: Pass
+  - Postgres pod delete: Pass
+  - Node CPU hog: Pass
+  - HTTP 503 injection: verified and restored
+  - DB slow query: completed
+  - Payment CrashLoopBackOff: verified and restored
+  - Payment network latency: Error, Litmus helper injection issue
+  - Payment network loss: Error, Litmus helper injection issue
+  - Node memory hog: Error, helper-level generic error
+
+## 2026-05-06
+
+- Performed full gap analysis against master prompt requirements.
+- Fixed critical Loki query bug: agent was querying `job="fastapi-app"` which never matched; fixed to `{job=~"api_gateway|order_service|payment_service|user_service"}`.
+- Removed dead `from openai import OpenAI` import from `ai_agent/agent.py`.
+- Removed Windows cp1252 encoding workaround from AI response print — Python 3 handles unicode natively.
+- Fixed deprecated `@app.on_event("startup")` in `app/payment_service.py` — replaced with `lifespan` asynccontextmanager pattern.
+- Updated `app/common.py` `create_service_app()` to accept optional `lifespan` parameter.
+- Added PostgreSQL `healthcheck` to `docker-compose.yml` and `condition: service_healthy` for payment-service dependency.
+- Rewrote `docker-compose.yml` with consistent LF line endings.
+- Added Loki `NodePort` service (port 30100) to `k8s/deployment-loki.yaml` for agent external access.
+- Added KinD port mapping `30100→31100` for Loki to `k8s/kind-multinode.yaml`.
+- Created `grafana-provisioning/datasources/datasources.yaml` — auto-provisions Prometheus and Loki datasources.
+- Created `grafana-provisioning/dashboards/provider.yaml` — dashboard file provider config.
+- Created `grafana-provisioning/dashboards/sre-dashboard.json` — pre-built SRE dashboard with service health, request rate, error rate, P99 latency, payment failure rate, and live Loki error log panel.
+- Mounted Grafana provisioning directory in `docker-compose.yml` with default home dashboard env var.
+- Created `ai_agent/rca_server.py` — Phase 10 RCA server with GET /rca, /rca/summary, /rca/incidents, /rca/html.
+- Created `tests/conftest.py` — adds project root to sys.path for pytest imports.
+- Created `tests/test_services.py` — 17 test cases: gateway health, checkout, validation, user lookup, blocked user 403, order flow, payment validation.
+- Created `.github/workflows/ci.yml` — Phase 9 CI/CD pipeline: Python 3.13, pip cache, syntax check, pytest+coverage, Docker Compose validation, Docker build, gateway container smoke test.
+- Added `pytest`, `httpx`, `pytest-cov` to `requirements.txt`.
+- Updated `ai_agent/requirements.txt` — removed dead `openai` package, added `fastapi+uvicorn+pydantic` for rca_server.
+- Fixed `chaos/payment-network-latency.yaml` — added `CONTAINER_RUNTIME=containerd` and `SOCKET_PATH=/run/containerd/containerd.sock`.
+- Fixed `chaos/payment-network-loss.yaml` — same containerd fix.
+- Updated all 6 `ai-context/` memory files.
+

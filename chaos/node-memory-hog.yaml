@@ -1,0 +1,20 @@
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  name: node-memory-hog
+  namespace: ai-sre-chaos
+spec:
+  engineState: "active"
+  annotationCheck: "false"
+  chaosServiceAccount: sre-chaos-sa
+  experiments:
+    - name: node-memory-hog
+      spec:
+        components:
+          env:
+            - name: TOTAL_CHAOS_DURATION
+              value: "20"
+            - name: TARGET_NODES
+              value: "ai-sre-multinode-worker"
+            - name: MEMORY_CONSUMPTION_MEBIBYTES
+              value: "128"

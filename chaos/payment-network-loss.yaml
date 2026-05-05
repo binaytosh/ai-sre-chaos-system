@@ -1,0 +1,31 @@
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  name: payment-network-loss
+  namespace: ai-sre-chaos
+spec:
+  engineState: "active"
+  annotationCheck: "false"
+  appinfo:
+    appns: "ai-sre-chaos"
+    applabel: "app=payment-service"
+    appkind: "deployment"
+  chaosServiceAccount: sre-chaos-sa
+  experiments:
+    - name: pod-network-loss
+      spec:
+        components:
+          env:
+            - name: TOTAL_CHAOS_DURATION
+              value: "30"
+            - name: NETWORK_PACKET_LOSS_PERCENTAGE
+              value: "40"
+            - name: NETWORK_INTERFACE
+              value: "eth0"
+            # Fix for KinD/containerd: specify container runtime socket
+            - name: CONTAINER_RUNTIME
+              value: "containerd"
+            - name: SOCKET_PATH
+              value: "/run/containerd/containerd.sock"
+            - name: TARGET_CONTAINER
+              value: "payment-service"

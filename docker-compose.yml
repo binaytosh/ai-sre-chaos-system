@@ -1,0 +1,130 @@
+services:
+  api-gateway:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app:/app/app
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ORDER_SERVICE_URL=http://order-service:8000
+      - LOKI_URL=http://loki:3100/loki/api/v1/push
+    command: uvicorn app.gateway:app --host 0.0.0.0 --port 8000
+    depends_on:
+      - order-service
+      - loki
+
+  user-service:
+    build: .
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./app:/app/app
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOKI_URL=http://loki:3100/loki/api/v1/push
+    command: uvicorn app.user_service:app --host 0.0.0.0 --port 8000
+    depends_on:
+      - loki
+
+  order-service:
+    build: .
+    ports:
+      - "8002:8000"
+    volumes:
+      - ./app:/app/app
+    environment:
+      - PYTHONUNBUFFERED=1
+      - USER_SERVICE_URL=http://user-service:8000
+      - PAYMENT_SERVICE_URL=http://payment-service:8000
+      - LOKI_URL=http://loki:3100/loki/api/v1/push
+    command: uvicorn app.order_service:app --host 0.0.0.0 --port 8000
+    depends_on:
+      - user-service
+      - payment-service
+      - loki
+
+  payment-service:
+    build: .
+    ports:
+      - "8003:8000"
+    volumes:
+      - ./app:/app/app
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DATABASE_URL=postgresql://sre:sre_password@postgres:5432/sre
+      - PAYMENT_FAILURE_RATE=0.20
+      - PAYMENT_LATENCY_MS=0
+      - LOKI_URL=http://loki:3100/loki/api/v1/push
+    command: uvicorn app.payment_service:app --host 0.0.0.0 --port 8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      loki:
+        condition: service_started
+
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=sre
+      - POSTGRES_PASSWORD=sre_password
+      - POSTGRES_DB=sre
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sre -d sre"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - api-gateway
+      - user-service
+      - order-service
+      - payment-service
+
+  loki:
+    image: grafana/loki:3.0.0
+    ports:
+      - "3100:3100"
+    volumes:
+      - loki_data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+
+  promtail:
+    image: grafana/promtail:3.0.0
+    volumes:
+      - ./promtail-config.yml:/etc/promtail/config.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    command: -config.file=/etc/promtail/config.yml
+    depends_on:
+      - loki
+
+  grafana:
+    image: grafana/grafana:10.4.0
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana-provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana-provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/provisioning/dashboards/sre-dashboard.json
+    depends_on:
+      - prometheus
+      - loki
+
+volumes:
+  loki_data:
+  grafana_data:
+  postgres_data:

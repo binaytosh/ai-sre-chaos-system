@@ -1,0 +1,26 @@
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  name: payment-container-kill
+  namespace: ai-sre-chaos
+spec:
+  engineState: "active"
+  annotationCheck: "false"
+  appinfo:
+    appns: "ai-sre-chaos"
+    applabel: "app=payment-service"
+    appkind: "deployment"
+  chaosServiceAccount: sre-chaos-sa
+  experiments:
+    - name: container-kill
+      spec:
+        components:
+          env:
+            - name: TOTAL_CHAOS_DURATION
+              value: "20"
+            - name: CHAOS_INTERVAL
+              value: "10"
+            - name: CONTAINER_RUNTIME
+              value: "containerd"
+            - name: SOCKET_PATH
+              value: "/run/containerd/containerd.sock"
