@@ -1,411 +1,375 @@
-# AI SRE Chaos System
+# 🚀 AI SRE Chaos System — Complete Documentation
 
-## Current Status
+**Author:** Binaytosh  
+**GitHub:** [github.com/binaytosh/ai-sre-chaos-system](https://github.com/binaytosh/ai-sre-chaos-system)  
+**Last Updated:** 2026-05-06
 
-The project now has the required Phase 1 microservices foundation:
+---
 
-- API Gateway: `app/gateway.py`
-- User Service: `app/user_service.py`
-- Order Service: `app/order_service.py`
-- Payment Service: `app/payment_service.py`
-- PostgreSQL database for payments
-- Shared Prometheus and Loki telemetry helpers
-- Persistent AI memory in `ai-context/`
+## 📌 What Is This System?
 
-Service flow:
+This is a **production-grade, self-healing SRE (Site Reliability Engineering) system** built from scratch.
 
-```text
-User -> API Gateway -> Order Service -> Payment Service -> PostgreSQL
-                         |
-                         -> User Service
+It simulates a real-world e-commerce backend made of **4 microservices**, with:
+- Full **monitoring** (metrics + logs)
+- An **AI agent** that detects failures and automatically fixes them
+- **Chaos engineering** to intentionally break things and test recovery
+- A **CI/CD pipeline** that validates every code change automatically
+
+> **In simple terms:** The system breaks itself on purpose, detects the problem using AI, fixes it automatically, and proves it recovered — all without human intervention.
+
+---
+
+## 🏗️ System Architecture
+
+```
+                          ┌─────────────────────┐
+     HTTP Request ──────► │    API Gateway       │  :8000 / :30080
+                          │  (FastAPI)           │
+                          └────────┬────────────┘
+                                   │
+                    ┌──────────────▼──────────────┐
+                    │       Order Service          │  :8002
+                    │  - Validates user            │
+                    │  - Creates order             │
+                    └──────┬──────────────┬───────┘
+                           │              │
+               ┌───────────▼──┐    ┌──────▼──────────┐
+               │ User Service │    │ Payment Service  │  :8003
+               │  :8001       │    │ (failure-prone)  │
+               └──────────────┘    └───────┬──────────┘
+                                           │
+                                    ┌──────▼──────┐
+                                    │  PostgreSQL  │  :5432
+                                    │  (payments)  │
+                                    └─────────────┘
+
+  OBSERVABILITY:  Prometheus :9090  │  Loki :3100  │  Grafana :3000
+  AI LAYER:       agent.py — reads metrics+logs → LLM → kubectl fix
+  RCA LAYER:      rca_server.py — GET /rca /rca/summary /rca/html
 ```
 
-## Phase 1: Microservices Setup
+---
 
-### Concept
-Build a small FastAPI microservices system. This is the foundation for monitoring, AI analysis, self-healing, and chaos testing.
+## 📂 Project Structure
 
-### Why it matters
-Chaos and auto-healing are only useful when failures happen across real service boundaries. Splitting the app lets us detect payment failures, dependency failures, latency, logs, and service health independently.
+```
+AI SRE CHAOS System/
+├── app/                        ← 4 microservice Python files
+│   ├── common.py               ← Shared telemetry (Prometheus + Loki)
+│   ├── gateway.py              ← API Gateway
+│   ├── user_service.py         ← User Service
+│   ├── order_service.py        ← Order Service
+│   └── payment_service.py      ← Payment Service (PostgreSQL-backed)
+├── ai_agent/                   ← AI healing brain
+│   ├── agent.py                ← Autonomous healing loop
+│   └── rca_server.py           ← RCA REST + HTML report server
+├── k8s/                        ← Kubernetes manifests
+├── chaos/                      ← Litmus Chaos experiments
+├── grafana-provisioning/       ← Auto-provisioned datasources + dashboard
+├── tests/                      ← 16 automated service tests
+├── ai-context/                 ← Persistent AI memory (6 files)
+├── .github/workflows/ci.yml    ← CI/CD pipeline
+├── docker-compose.yml          ← Local Docker stack (9 containers)
+└── Dockerfile                  ← Single image for all 4 services
+```
 
-### Implementation
-Files:
+---
 
-- `app/common.py`
-- `app/gateway.py`
-- `app/user_service.py`
-- `app/order_service.py`
-- `app/payment_service.py`
-- `requirements.txt`
-- `docker-compose.yml`
-- `prometheus.yml`
-- `ai-context/*`
+## ✅ Prerequisites
 
-### Recommended Python version
-Use Python 3.13 or 3.12. Python 3.14 may trigger package build issues on Windows.
+| Tool | Why Needed |
+|---|---|
+| **Docker Desktop** | Runs all services in containers |
+| **Python 3.13** | Run services locally / AI agent |
+| **kubectl** | Manage Kubernetes (comes with Docker Desktop) |
+| **KinD** | Local multi-node Kubernetes (in `.tools/kind.exe`) |
+| **Git** | Version control |
 
-### How to run
-1. Open terminal in this folder.
-2. Create a Python virtual environment with Python 3.13:
+---
+
+# 🚦 SETUP — Step by Step
+
+## STEP 1 — Clone the Repository
+
+```powershell
+git clone https://github.com/binaytosh/ai-sre-chaos-system.git
+cd "ai-sre-chaos-system"
+```
+**Why:** Gets all the code onto your machine from GitHub.
+
+---
+
+## STEP 2 — Add Your OpenRouter API Key
+
+```powershell
+New-Item -Path "ai_agent\.env" -ItemType File -Force
+Add-Content "ai_agent\.env" "OPENAI_API_KEY=your-openrouter-key-here"
+```
+Get a free key at: [openrouter.ai](https://openrouter.ai)
+
+**Why:** The AI agent sends Prometheus metrics + Loki logs to an LLM for analysis. Without this, AI step is skipped (everything else still works).
+
+---
+
+## STEP 3 — Install Python Dependencies
 
 ```powershell
 py -3.13 -m venv .venv
-```
-
-3. Activate the environment:
-
-```powershell
 .\.venv\Scripts\Activate
+pip install -r requirements.txt
 ```
+**Why:** Installs FastAPI, Prometheus client, psycopg, pytest, etc. in an isolated environment.
 
-4. Install dependencies:
+---
+
+## STEP 4 — Run Tests (Verify Code Is Correct)
 
 ```powershell
-python -m pip install -r requirements.txt
+pytest tests/ -v --cov=app --cov-report=term-missing
 ```
+**Expected:** 16 tests pass across all 4 services.
 
-5. Start the full local stack with Docker Desktop running:
+**Why:** Validates every service before running anything. Tests check health endpoints, blocked user rejection (403), validation errors (422), and end-to-end order flow.
 
-```powershell
-docker compose up --build
-```
+---
 
-### Service URLs
+# 🐳 DOCKER COMPOSE (LOCAL DEV)
 
-| Service | URL |
-|---------|-----|
-| API Gateway | `http://127.0.0.1:8000` |
-| User Service | `http://127.0.0.1:8001` |
-| Order Service | `http://127.0.0.1:8002` |
-| Payment Service | `http://127.0.0.1:8003` |
-| Prometheus | `http://127.0.0.1:9090` |
-| Grafana | `http://127.0.0.1:3000` |
-
-### Smoke test
-
-```powershell
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/checkout" -ContentType "application/json" -Body '{"user_id":1,"item":"book","amount":19.99}'
-```
-
-Expected output:
-
-```json
-{
-  "id": "generated-order-id",
-  "user_id": 1,
-  "item": "book",
-  "amount": 19.99,
-  "payment_id": "generated-payment-id",
-  "status": "paid",
-  "created_at": "timestamp"
-}
-```
-
-Note: the Payment Service intentionally has `PAYMENT_FAILURE_RATE=0.20`, so some checkout calls return HTTP 503. Set `PAYMENT_FAILURE_RATE=0` in `docker-compose.yml` for stable demos.
-
-### Troubleshooting
-If installation fails with SSL certificate errors, try:
-
-```powershell
-python -m pip install --trusted-host pypi.org --trusted-host files.pythonhosted.org -r requirements.txt
-```
-
-If Docker fails with `dockerDesktopLinuxEngine` pipe errors, start Docker Desktop and wait until the engine is running, then retry:
+## STEP 5 — Start the Full Stack
 
 ```powershell
 docker compose up --build
 ```
 
-### What should happen
+Starts **9 containers**:
 
-- API Gateway starts on port `8000`.
-- User Service starts on port `8001`.
-- Order Service starts on port `8002`.
-- Payment Service starts on port `8003`.
-- PostgreSQL starts on port `5432`.
-- Prometheus scrapes all services.
-- Grafana is available with admin/admin.
+| Container | Port | Role |
+|---|---|---|
+| `api-gateway` | 8000 | Public entry point |
+| `user-service` | 8001 | User profiles |
+| `order-service` | 8002 | Order creation |
+| `payment-service` | 8003 | Payments (DB-backed) |
+| `postgres` | 5432 | Payment storage |
+| `prometheus` | 9090 | Metrics collection |
+| `loki` | 3100 | Log storage |
+| `promtail` | — | Log shipper |
+| `grafana` | 3000 | Dashboards |
 
-### Small tasks for you
-1. Run the smoke test several times and observe payment failures.
-2. Open Prometheus and query `payment_service_request_count_total`.
-3. Set `PAYMENT_LATENCY_MS=1000` and watch request latency increase.
+**Why:** One command starts everything. Services communicate via Docker internal DNS (`http://order-service:8000`). PostgreSQL has a healthcheck so payment-service waits until DB is ready.
 
-## Phase 2: Dockerize the app
+---
 
-### Concept
-Package the FastAPI service into a Docker container so it can run consistently on any machine.
-
-### Why it matters
-Containers make deployment repeatable and isolate your app from host differences.
-
-### Files added
-- `Dockerfile`
-- `docker-compose.yml`
-- `.dockerignore`
-
-### How to run
-1. Make sure Docker Desktop is installed and running.
-2. Build the Docker image:
+## STEP 6 — Test the Checkout Flow
 
 ```powershell
-docker build -t ai-sre-chaos-phase2 .
+Invoke-RestMethod -Method Post `
+  -Uri "http://localhost:8000/checkout" `
+  -ContentType "application/json" `
+  -Body '{"user_id": 1, "item": "laptop", "amount": 999.99}'
 ```
 
-3. Run the container:
+**Full flow:**
+1. API Gateway → Order Service (`POST /orders`)
+2. Order Service → User Service (`GET /users/1`) → validates user is **active**
+3. Order Service → Payment Service (`POST /payments`)
+4. Payment Service → PostgreSQL (writes record)
+5. Response returns back through the chain
+
+> ⚠️ ~20% of calls return 503 intentionally (`PAYMENT_FAILURE_RATE=0.20`). This simulates real-world payment gateway failures.
+
+---
+
+## STEP 7 — View Prometheus Metrics
+
+Open: [http://localhost:9090](http://localhost:9090)
+
+```
+# Example queries:
+api_gateway_request_count_total
+rate(payment_service_request_count_total{http_status="503"}[1m])
+histogram_quantile(0.99, rate(payment_service_request_latency_seconds_bucket[1m]))
+```
+**Why:** Prometheus scrapes `/metrics` from all 4 services every 15s — giving us request count, error rate, and latency.
+
+---
+
+## STEP 8 — View Grafana Dashboard
+
+Open: [http://localhost:3000](http://localhost:3000) → admin / admin
+
+The **"AI SRE — Service Health"** dashboard loads automatically (no manual setup).
+
+Panels: Service health stats | Request rate | Error rate | P99 latency | Payment failures | Live error logs
+
+**Why:** `grafana-provisioning/` folder auto-wires Prometheus + Loki datasources and the dashboard on first startup.
+
+---
+
+# ☸️ KUBERNETES (KIND CLUSTER)
+
+## STEP 9 — Create Cluster
 
 ```powershell
-docker run -p 8000:8000 ai-sre-chaos-phase2
+.\.tools\kind.exe create cluster --config k8s\kind-multinode.yaml
 ```
+Creates 1 control-plane + 1 worker node inside Docker.
 
-4. Or use Docker Compose for local development:
+**Why:** Needed to test real Kubernetes features: pod auto-restart, chaos experiments, scaling, PVCs.
+
+## STEP 10 — Deploy to Kubernetes
 
 ```powershell
-docker compose up --build
+.\k8s\deploy-kind.ps1
 ```
 
-### What should happen
-- Docker should build the image successfully.
-- The app should be available at `http://127.0.0.1:8000`.
-- `GET /` should still return the same JSON.
-- `docker compose up` should start the service and keep logs in the terminal.
-
-### Small tasks for you
-1. Change `CMD` in `Dockerfile` to use `--reload` for development and see the difference.
-2. Add a second service to `docker-compose.yml` for a future AI worker.
-3. Stop the container and rebuild after changing `app/main.py` to verify the new code runs.
-
-## Phase 3: Add Prometheus monitoring
-
-### Concept
-Expose app metrics and run Prometheus to scrape them automatically.
-
-### Why it matters
-Prometheus gives you a live view of your app's behavior, so you can detect latency and request problems before users complain.
-
-### Files changed
-- `app/main.py`
-- `requirements.txt`
-- `docker-compose.yml`
-- `prometheus.yml`
-
-### How to run
-1. Make sure Docker Desktop is running.
-2. Rebuild and launch services:
-
+Or manually:
 ```powershell
-docker compose up --build
+kubectl apply -f k8s\namespace.yaml        # Namespace isolation
+kubectl apply -f k8s\pvc.yaml              # Persistent storage
+kubectl apply -f k8s\configmap-prometheus.yaml
+kubectl apply -f k8s\deployment-loki.yaml
+kubectl apply -f k8s\deployment-fastapi.yaml   # All 4 services + Postgres
+kubectl apply -f k8s\deployment-prometheus.yaml
+kubectl apply -f k8s\deployment-grafana.yaml
 ```
 
-3. Open the app:
-
-```text
-http://127.0.0.1:8000/
-```
-
-4. View metrics directly:
-
-```text
-http://127.0.0.1:8000/metrics
-```
-
-5. Open Prometheus:
-
-```text
-http://127.0.0.1:9090
-```
-
-### What should happen
-- App still responds at port `8000`
-- Prometheus is available at `http://127.0.0.1:9090`
-- `/metrics` returns Prometheus-formatted data
-- Prometheus scrapes `web:8000` automatically every 15 seconds
-
-### Small tasks for you
-1. Open `http://127.0.0.1:8000/metrics` and look for `app_request_count`.
-2. Generate some app requests, then in Prometheus query `app_request_latency_seconds_bucket`.
-3. Add a custom metric like `app_health_status` in `app/main.py`.
-
-## Phase 4: Add logging (Loki)
-
-### Concept
-Add structured logging to the app and run Loki to collect logs, with Grafana for visualization.
-
-### Why it matters
-Logs are the raw data for AI analysis. Loki aggregates logs so you can search and correlate them with metrics.
-
-### Files changed
-- `app/main.py`
-- `docker-compose.yml`
-- `prometheus.yml`
-
-### How to run
-1. Make sure Docker Desktop is running.
-2. Rebuild and launch all services:
-
+**Verify:**
 ```powershell
-docker compose up --build
-```
-
-3. Open the app:
-
-```text
-http://127.0.0.1:8000/
-```
-
-4. Open Grafana:
-
-```text
-http://127.0.0.1:3000
-```
-
-5. Login with `admin` / `admin`
-
-### Troubleshooting
-If you get TLS handshake timeout errors:
-1. Open Docker Desktop → Settings → Resources → Proxies
-2. Clear the HTTP and HTTPS proxy fields
-3. Restart Docker Desktop
-4. Try again: `docker compose up --build`
-
-### What should happen
-- App still responds at port `8000`
-- Loki collects logs on port `3100` (API only, no web UI)
-- Grafana is available at `http://127.0.0.1:3000`
-- Prometheus scrapes both app and Loki
-
-### How to view logs in Grafana
-1. Open `http://127.0.0.1:3000` (admin/admin)
-2. Go to Configuration → Data sources
-3. Add Loki datasource:
-   - URL: `http://loki:3100`
-   - Save & Test
-4. Create a new dashboard or explore logs:
-   - Go to Explore
-   - Select Loki datasource
-   - Query: `{job="fastapi-app"}` to see app logs
-
-### Quick test: Generate and view logs
-```powershell
-# Restart services to pick up code changes
-docker compose down
-docker compose up --build
-
-# Generate some logs by hitting endpoints
-Invoke-WebRequest -Uri "http://127.0.0.1:8000/" -UseBasicParsing
-Invoke-WebRequest -Uri "http://127.0.0.1:8000/health" -UseBasicParsing
-Invoke-WebRequest -Uri "http://127.0.0.1:8000/metrics" -UseBasicParsing
-
-# Query Loki directly for logs
-Invoke-WebRequest -Uri "http://127.0.0.1:3100/loki/api/v1/query?query={job=%22fastapi-app%22}&limit=10" -UseBasicParsing | Select-Object Content
-```
-
-### Alternative: Test Loki API directly
-If Grafana setup is difficult, test Loki directly:
-```powershell
-# Generate logs by hitting the app
-Invoke-WebRequest -Uri "http://127.0.0.1:8000/" -UseBasicParsing
-
-# Query Loki for logs
-Invoke-WebRequest -Uri "http://127.0.0.1:3100/loki/api/v1/query?query={job=%22fastapi-app%22}&limit=10" -UseBasicParsing | Select-Object Content
-```
-
-### Small tasks for you
-1. Access the app endpoints and check logs in Grafana's Loki datasource.
-2. Add a new endpoint that logs an error message.
-3. Configure a Grafana dashboard to show app logs and metrics together.
-
-## Phase 5: Kubernetes Deployment
-
-### Concept
-Move the entire stack from Docker Compose to Kubernetes for production-grade orchestration, auto-scaling, and self-healing.
-
-### Why it matters
-Kubernetes automatically restarts failed pods, scales services based on load, and manages storage/networking. This is how SRE systems run in the cloud.
-
-### What's included
-- Kubernetes Namespace for isolation
-- Deployments for FastAPI, Prometheus, Loki, Grafana
-- Services to expose the apps
-- PersistentVolumeClaims for data storage
-- ConfigMaps for Prometheus configuration
-
-### Prerequisites
-- Kubernetes cluster running (local: kind, minikube, or Docker Desktop K8s)
-- `kubectl` installed and configured
-- Docker image built
-
-### How to deploy
-
-#### Option 1: Windows PowerShell
-```powershell
-cd k8s
-docker build -t aisrechaossystem-web:latest ..
-kubectl apply -f namespace.yaml
-kubectl apply -f pvc.yaml
-kubectl apply -f configmap-prometheus.yaml
-kubectl apply -f deployment-prometheus.yaml
-kubectl apply -f deployment-loki.yaml
-kubectl apply -f deployment-grafana.yaml
-kubectl apply -f deployment-fastapi.yaml
-```
-
-#### Option 2: Automated Script
-Windows:
-```powershell
-.\k8s\deploy.bat
-```
-
-Linux/Mac:
-```bash
-bash ./k8s/deploy.sh
-```
-
-### Verify Deployment
-```powershell
-# Check pod status
 kubectl get pods -n ai-sre-chaos
-
-# Check services
-kubectl get svc -n ai-sre-chaos
-
-# View logs
-kubectl logs -n ai-sre-chaos -l app=fastapi-app
+Invoke-RestMethod -Uri "http://localhost:31080/health"
 ```
 
-### Access Services
+---
 
-| Service | URL | Port |
-|---------|-----|------|
-| FastAPI App | `http://localhost:30080` | 30080 |
-| Prometheus | `http://localhost:30090/graph` | 30090 |
-| Grafana | `http://localhost:30300` | 30300 |
+# 💥 CHAOS ENGINEERING (LITMUS)
 
-Grafana login: `admin` / `admin`
-
-### Port Forwarding (alternative)
-If NodePort doesn't work, use port-forward:
+## STEP 11 — Install Litmus Operator
 
 ```powershell
-# Grafana
-kubectl port-forward -n ai-sre-chaos svc/grafana 3000:3000
-
-# Prometheus
-kubectl port-forward -n ai-sre-chaos svc/prometheus 9090:9090
-
-# FastAPI
-kubectl port-forward -n ai-sre-chaos svc/fastapi-app 8000:8000
+.\chaos\install-litmus-kind.ps1
 ```
+**Why:** Litmus watches for `ChaosEngine` resources and runs experiments. Think of it as a "fire drill controller" for Kubernetes.
 
-Then access at `http://localhost:3000`, `http://localhost:9090`, `http://localhost:8000`
+## STEP 12 — Run Experiments
 
-### Cleanup
+| Experiment | Command | What It Tests |
+|---|---|---|
+| Pod Delete | `kubectl apply -f chaos\payment-pod-delete.yaml` | K8s auto-restart |
+| CPU Hog | `kubectl apply -f chaos\payment-cpu-hog.yaml` | CPU pressure resilience |
+| Memory Hog | `kubectl apply -f chaos\payment-memory-hog.yaml` | OOM resilience |
+| Network Latency | `kubectl apply -f chaos\payment-network-latency.yaml` | Timeout handling |
+| HTTP 503 Flood | `kubectl set env deployment/payment-service PAYMENT_FAILURE_RATE=1 -n ai-sre-chaos` | Downstream failure |
+| DB Disruption | `kubectl apply -f chaos\postgres-pod-delete.yaml` | Data persistence |
+| CrashLoop | `kubectl patch deployment payment-service -n ai-sre-chaos --type json --patch-file chaos\payment-crashloop-patch.json` | Bad deploy recovery |
+
+**Check results:**
 ```powershell
-kubectl delete namespace ai-sre-chaos
+kubectl get chaosresults -n ai-sre-chaos
 ```
 
-### Small tasks for you
-1. Deploy to your Kubernetes cluster using the script
-2. Check pod logs: `kubectl logs -n ai-sre-chaos <pod-name>`
-3. Scale the FastAPI app: `kubectl scale deployment -n ai-sre-chaos fastapi-app --replicas=3`
-4. View resource usage: `kubectl top pods -n ai-sre-chaos`
+---
+
+# 🤖 AI AGENT (AUTO-HEALING)
+
+## STEP 13 — Run the AI Agent
+
+```powershell
+cd ai_agent
+$env:DRY_RUN = "true"          # Safe mode — logs actions without executing
+$env:PROMETHEUS_URL = "http://localhost:31090"
+$env:LOKI_URL = "http://localhost:31100"
+python agent.py
+```
+
+**Agent loop (every 60 seconds):**
+```
+Fetch metrics from Prometheus
+Fetch logs from Loki
+Send to LLM (OpenRouter) for analysis
+Receive JSON decision:
+  {issue, root_cause, severity, action_type, command, confidence}
+If confidence > 80 AND command is allowed AND NOT dry-run:
+  Execute kubectl command
+  Verify /health endpoint
+  Log result to ai_agent_actions.log
+```
+
+**Safety guards:**
+- Confidence must be > 80 to execute
+- Only 3 allowed commands: `rollout restart`, `scale`, `delete pod`
+- Must include `-n ai-sre-chaos` namespace
+- Default: `DRY_RUN=true`
+
+---
+
+# 📊 RCA SERVER (PHASE 10)
+
+## STEP 14 — Start RCA Server
+
+```powershell
+cd ai_agent
+uvicorn rca_server:rca_app --host 0.0.0.0 --port 8080
+```
+
+| URL | Returns |
+|---|---|
+| http://localhost:8080/rca | All AI decisions as JSON |
+| http://localhost:8080/rca/summary | Severity/action stats |
+| http://localhost:8080/rca/incidents | INCIDENTS.md content |
+| http://localhost:8080/rca/html | **Shareable dark-themed HTML report** |
+
+---
+
+# 🔄 CI/CD PIPELINE
+
+Every push to `main` triggers GitHub Actions automatically:
+
+```
+Push → Syntax Check → Tests → Docker Compose Validate → Docker Build → Smoke Test → Upload Coverage
+```
+
+**View:** [github.com/binaytosh/ai-sre-chaos-system/actions](https://github.com/binaytosh/ai-sre-chaos-system/actions)
+
+CI passed on first push in **41 seconds** ✅
+
+---
+
+# 🐛 QUICK TROUBLESHOOTING
+
+```powershell
+# Service logs
+docker compose logs payment-service
+kubectl logs -l app=payment-service -n ai-sre-chaos
+
+# Payment always 503?
+kubectl set env deployment/payment-service PAYMENT_FAILURE_RATE=0.20 -n ai-sre-chaos
+
+# Pod crashing?
+kubectl describe pod <name> -n ai-sre-chaos
+
+# KinD cluster missing?
+.\.tools\kind.exe get clusters
+kubectl config use-context kind-ai-sre-multinode
+```
+
+---
+
+# 📊 All 10 Phases — Status
+
+| Phase | Description | Status |
+|---|---|---|
+| 1 | Microservices (Gateway, User, Order, Payment) | ✅ Done |
+| 2 | Dockerization | ✅ Done |
+| 3 | Monitoring (Prometheus + Grafana) | ✅ Done |
+| 4 | Logging (Loki + Promtail) | ✅ Done |
+| 5 | Kubernetes deployment | ✅ Done |
+| 6 | AI Agent (OpenRouter LLM) | ✅ Done |
+| 7 | Execution Engine (auto-healing) | ✅ Done |
+| 8 | Litmus Chaos (10+ scenarios) | ✅ Done |
+| 9 | CI/CD Pipeline (GitHub Actions) | ✅ Done |
+| 10 | RCA Dashboard + Memory System | ✅ Done |
+
+---
+
+*Documentation — AI SRE Chaos System — 2026-05-06*
